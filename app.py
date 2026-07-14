@@ -86,26 +86,14 @@ def login():
     conn = sqlite3.connect(DB)
     c = conn.cursor()
 
-    # ⚠️ VULN #3 — SQL INJECTION
-    # String-formatted query allows an attacker to bypass authentication with:
-    #   username: admin' OR '1'='1
-    #   password: ' OR '1'='1
-    # Both password check AND username check happen inside the SQL — a common
-    # antipattern in legacy code. Should use parameterised queries + separate
-    # verify step in Python (as in the fixed version).
-    pw_hash = hash_password(password)
-    query = (
-        f"SELECT id, role FROM users "
-        f"WHERE username = '{username}' AND password_hash = '{pw_hash}'"
-    )
-    c.execute(query)
+    c.execute("SELECT id, role, password_hash FROM users WHERE username = ?", (username,))
     row = c.fetchone()
     conn.close()
 
-    if not row:
+    if not row or hash_password(password) != row[2]:
         return jsonify({"error": "invalid credentials"}), 401
 
-    user_id, role = row
+    user_id, role = row[0], row[1]
 
     token = jwt.encode(
         {"user_id": user_id, "role": role, "exp": int(time.time()) + 3600},
