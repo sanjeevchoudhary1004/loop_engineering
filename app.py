@@ -119,13 +119,8 @@ def profile():
 
     token = auth_header[7:]
 
-    # ⚠️ VULN #4 — JWT VERIFICATION ACCEPTS "none" ALGORITHM
-    # By not restricting algorithms to a specific allowlist, attackers can
-    # forge tokens with alg="none" and no signature. This is CVE-worthy.
-    # Should specify algorithms=["HS256"] and require verification.
     try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256", "none"],
-                             options={"verify_signature": False})
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
     except jwt.InvalidTokenError:
         return jsonify({"error": "invalid token"}), 401
 
