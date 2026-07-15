@@ -21,10 +21,7 @@ import os
 
 app = Flask(__name__)
 
-# ⚠️ VULN #1 — HARDCODED SECRET
-# Any attacker who reads the source (or a stack trace) can forge JWTs.
-# Should be loaded from environment: os.environ["JWT_SECRET"]
-JWT_SECRET = "supersecret123"
+JWT_SECRET = os.environ.get("JWT_SECRET", "change-me-in-production")
 
 DB = "users.db"
 
