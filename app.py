@@ -14,7 +14,7 @@ Endpoints:
 
 from flask import Flask, request, jsonify
 import sqlite3
-import hashlib
+import bcrypt
 import jwt
 import time
 import os
@@ -46,14 +46,13 @@ def init_db():
 
 
 def hash_password(password):
-    """Hash a password for storage."""
-    # ⚠️ VULN #2 — MD5 for password storage (fixed in next commit)
-    return hashlib.md5(password.encode()).hexdigest()
+    """Hash a password for storage using bcrypt with a per-user salt."""
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 def check_password(password, stored_hash):
-    """Verify a password against its stored hash."""
-    return hash_password(password) == stored_hash
+    """Verify a password against a stored bcrypt hash."""
+    return bcrypt.checkpw(password.encode(), stored_hash.encode())
 
 
 @app.route("/register", methods=["POST"])
