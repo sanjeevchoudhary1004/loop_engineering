@@ -15,6 +15,7 @@ Endpoints:
 from flask import Flask, request, jsonify
 import sqlite3
 import hashlib
+import bcrypt
 import jwt
 import time
 import os
@@ -43,11 +44,8 @@ def init_db():
 
 
 def hash_password(password):
-    """Hash a password for storage."""
-    # ⚠️ VULN #2 — MD5 for password storage
-    # MD5 is broken. Rainbow tables and GPU cracking make this trivial.
-    # Should use bcrypt, argon2, or scrypt with a per-user salt.
-    return hashlib.md5(password.encode()).hexdigest()
+    """Hash a password for storage using bcrypt with a per-user salt."""
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 @app.route("/register", methods=["POST"])
@@ -86,18 +84,17 @@ def login():
     conn = sqlite3.connect(DB)
     c = conn.cursor()
 
-    pw_hash = hash_password(password)
     c.execute(
-        "SELECT id, role FROM users WHERE username = ? AND password_hash = ?",
-        (username, pw_hash)
+        "SELECT id, role, password_hash FROM users WHERE username = ?",
+        (username,)
     )
     row = c.fetchone()
     conn.close()
 
-    if not row:
+    if not row or not bcrypt.checkpw(password.encode(), row[2].encode()):
         return jsonify({"error": "invalid credentials"}), 401
 
-    user_id, role = row
+    user_id, role = row[0], row[1]
 
     token = jwt.encode(
         {"user_id": user_id, "role": role, "exp": int(time.time()) + 3600},
