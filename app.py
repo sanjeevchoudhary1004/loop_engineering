@@ -47,10 +47,13 @@ def init_db():
 
 def hash_password(password):
     """Hash a password for storage."""
-    # ⚠️ VULN #2 — MD5 for password storage
-    # MD5 is broken. Rainbow tables and GPU cracking make this trivial.
-    # Should use bcrypt, argon2, or scrypt with a per-user salt.
+    # ⚠️ VULN #2 — MD5 for password storage (fixed in next commit)
     return hashlib.md5(password.encode()).hexdigest()
+
+
+def check_password(password, stored_hash):
+    """Verify a password against its stored hash."""
+    return hash_password(password) == stored_hash
 
 
 @app.route("/register", methods=["POST"])
@@ -89,26 +92,17 @@ def login():
     conn = sqlite3.connect(DB)
     c = conn.cursor()
 
-    # ⚠️ VULN #3 — SQL INJECTION
-    # String-formatted query allows an attacker to bypass authentication with:
-    #   username: admin' OR '1'='1
-    #   password: ' OR '1'='1
-    # Both password check AND username check happen inside the SQL — a common
-    # antipattern in legacy code. Should use parameterised queries + separate
-    # verify step in Python (as in the fixed version).
-    pw_hash = hash_password(password)
-    query = (
-        f"SELECT id, role FROM users "
-        f"WHERE username = '{username}' AND password_hash = '{pw_hash}'"
+    c.execute(
+        "SELECT id, role, password_hash FROM users WHERE username = ?",
+        (username,)
     )
-    c.execute(query)
     row = c.fetchone()
     conn.close()
 
-    if not row:
+    if not row or not check_password(password, row[2]):
         return jsonify({"error": "invalid credentials"}), 401
 
-    user_id, role = row
+    user_id, role = row[0], row[1]
 
     token = jwt.encode(
         {"user_id": user_id, "role": role, "exp": int(time.time()) + 3600},
